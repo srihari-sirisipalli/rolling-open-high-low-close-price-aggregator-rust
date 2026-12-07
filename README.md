@@ -1,33 +1,59 @@
-# Tensorfox Homework Assignment
+# Rolling OHLC Price Aggregator (Rust)
 
-## Task 1 
+A Rust library crate and command-line program that compute a rolling open, high, low and close (OHLC) price per symbol from a stream of order book ticker updates.
 
-Develop a Rust library crate that provides a way of computing rolling OHLC (open-high-low-close) for a stream of numeric 
-prices and timestamps for a given time window.
+## How the calculation works
 
-E.g., if the window is 5 minutes, once a new price/timestamp is given, return the rolling 5-minute OHLC over the last 
-5 minutes - the earliest price in the time period, the highest/lowest prices and the latest price.
+- The price of each tick is the mean of the best bid `b` and best ask `a`, rounded to 6 decimal places.
+- OHLC is kept separately for each symbol `s`.
+- On the first tick of a symbol, open, high, low and close all equal the tick price.
+- On each later tick, high and low are updated, close becomes the tick price and open is kept.
+- A symbol's window restarts only when more than 300000 ms (5 minutes) pass between two consecutive ticks of that symbol, measured on the tick timestamp `T`. The window is not a fixed 5-minute lookback: a symbol that ticks at least every 5 minutes keeps its first open.
 
-## Task 2 
+## Repository layout
 
-Use your crate as a dependency to provide something to run which reads JSON data in the given format from a given 
-filename (see attached file for example) for multiple symbols, and outputs rolling OHLC for the current symbol that just 
-ticked (the window is fixed and provided at startup, same for all symbols).
+| Path | Contents |
+|---|---|
+| `rolling_ohlc/` | Library crate. `src/lib.rs` provides `update_ohlc` (applies one tick to the per-symbol state) and `compare_files` (compares an output file with an expected file). `src/main.rs` is a one-tick example and holds the unit tests. |
+| `rolling_ohlc_program/` | Command-line program that depends on `rolling_ohlc`, processes a full input file and writes one OHLC line per tick. |
+| `rolling_ohlc_program/data/input/` | Input ticker files `dataset-a.txt` and `dataset-b.txt`. |
+| `rolling_ohlc_program/data/expected/` | Expected output for `dataset-a.txt`. |
+| `rolling_ohlc_program/data/output/` | Output written by the program. |
+| `rolling_ohlc_program/data/report/` | Mismatch report written by the comparison step. |
+| `data/` | Copies of the input and expected files. |
+| `SOLUTION.MD`, `FLOW_OF_SOLUTION.MD` | Design notes and program flow. |
 
-We will evaluate and grade your solution’s performance and overall quality, including crate structure and following 
-rust best practices and formatting guidelines along with any tests or benchmarks you deem necessary.
+## Input format
 
-## Dataset
+One JSON object per line. The fields used are `s` (symbol), `b` (best bid, string), `a` (best ask, string) and `T` (timestamp in ms). Other fields are ignored.
 
-We provide two files with ticker updates for several symbols. Each line represents a single event with bid/ask price 
-and quantity and a timestamp `T` (which should be used to calculate the window). We ask you to calculate rolling OHLC 
-for a 5 minutes window. For `data/dataset-a.txt` we additionally provide the expected output. You can use it to test
-your solution. We expect you to follow the same output format for `data/dataset-b.txt`. We will test your solution 
-using `data/dataset-b.txt`.
+```json
+{"e":"bookTicker","u":1875301568520,"s":"TURBOUSDT","b":"0.3261","B":"226654.3","a":"0.3262","A":"75762.5","T":1662022800005,"E":1662022800010}
+```
 
-## PR
+## Output format
 
-To submit your project solution, we prefer that you create a branch from the main repository in order to work on your solution. 
-Once you have completed your solution, please create a pull request (PR) for review. This will allow our team to easily review 
-your code changes and if necessary provide feedback. Thank you for your cooperation in following these submission guidelines.
+One JSON object per input line, for the symbol that just ticked. `timestamp` is the timestamp of that tick. Prices are strings.
 
+```json
+{"symbol":"TURBOUSDT","timestamp":1662022800005,"open":"0.326150","high":"0.326150","low":"0.326150","close":"0.326150"}
+```
+
+## Build, run and test
+
+Requires a Rust toolchain with Cargo.
+
+```sh
+cd rolling_ohlc_program
+cargo build --release
+cargo run --release
+```
+
+The program reads `data/input/dataset-a.txt`, writes `data/output/ohlc-5m-a_output.txt`, compares it with `data/expected/ohlc-5m-a.txt`, prints the number of matching and mismatched lines and writes mismatches to `data/report/a_report.txt`. These paths are relative to `rolling_ohlc_program/` and are set in `src/main.rs`; edit them there to process `dataset-b.txt`.
+
+Run the unit tests of the library crate:
+
+```sh
+cd rolling_ohlc
+cargo test
+```
