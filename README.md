@@ -15,6 +15,7 @@ A Rust library crate and command-line program that compute a rolling open, high,
 | Path | Contents |
 |---|---|
 | `rolling_ohlc/` | Library crate. `src/lib.rs` provides `update_ohlc` (applies one tick to the per-symbol state) and `compare_files` (compares an output file with an expected file). `src/main.rs` is a one-tick example and holds the unit tests. |
+| `rolling_ohlc/data/` | Sample input, expected output and an earlier output and report. |
 | `rolling_ohlc_program/` | Command-line program that depends on `rolling_ohlc`, processes a full input file and writes one OHLC line per tick. |
 | `rolling_ohlc_program/data/input/` | Input ticker files `dataset-a.txt` and `dataset-b.txt`. |
 | `rolling_ohlc_program/data/expected/` | Expected output for `dataset-a.txt`. |
@@ -33,11 +34,13 @@ One JSON object per line. The fields used are `s` (symbol), `b` (best bid, strin
 
 ## Output format
 
-One JSON object per input line, for the symbol that just ticked. `timestamp` is the timestamp of that tick. Prices are strings.
+One JSON object per input line, for the symbol that just ticked. `timestamp` is the timestamp of that tick. Prices are strings, written without trailing zeros.
 
 ```json
-{"symbol":"TURBOUSDT","timestamp":1662022800005,"open":"0.326150","high":"0.326150","low":"0.326150","close":"0.326150"}
+{"symbol":"TURBOUSDT","timestamp":1662022800005,"open":"0.32615","high":"0.32615","low":"0.32615","close":"0.32615"}
 ```
+
+The expected file pads prices to 6 decimal places (`"0.326150"`). The comparison step parses prices as numbers, so this difference does not count as a mismatch.
 
 ## Build, run and test
 
